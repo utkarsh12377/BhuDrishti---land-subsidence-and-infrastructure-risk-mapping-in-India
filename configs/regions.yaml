@@ -1,0 +1,43 @@
+# Study regions. Bounding boxes are WGS84 degrees: [west, south, east, north].
+#
+# The analysis box (aoi) is what we process. The reference_search box is a larger area where
+# the reference point is allowed to sit; it must include ground expected to be stable.
+
+kapashera:
+  name: Kapashera, Delhi NCR
+  state: Delhi
+  role: benchmark
+  # Kapashera village centre from OpenStreetMap Nominatim: 28.5273 N, 77.0823 E.
+  centre: [77.0823, 28.5273]
+  aoi: [76.98, 28.44, 77.18, 28.62]
+  reference_search: [76.90, 28.40, 77.30, 28.75]
+  # Published benchmark (Garg et al. 2022, Sci. Rep. 12:651, doi:10.1038/s41598-021-04193-9):
+  # "rates exceeding 11 cm/year in Kapashera", Sentinel-1, 2014-2020.
+  benchmark:
+    citation: "Garg S, Motagh M, Indu J, Karanam V (2022) Sci Rep 12:651"
+    doi: "10.1038/s41598-021-04193-9"
+    rate_cm_per_year: -11.0
+    rate_is_lower_bound: true
+    # The abstract does not say whether the rate is LOS or vertical; check the full text.
+    component: unknown
+    period: ["2014-10-01", "2020-12-31"]
+  s1:
+    start: "2014-10-01"
+    end: "2020-12-31"
+    flight_direction: null   # choose after the search summary; prefer the track with most dates
+
+kurukshetra:
+  name: Kurukshetra district, Haryana
+  state: Haryana
+  role: transfer_test
+  # Thanesar / Kurukshetra city from OpenStreetMap Nominatim: 29.9694 N, 76.8483 E.
+  centre: [76.8483, 29.9694]
+  # Covers Kurukshetra/Thanesar city, the Delhi-Ambala rail main line and NH-44 corridor,
+  # and Pehowa / Shahabad sub-divisions.
+  aoi: [76.45, 29.85, 77.05, 30.25]
+  reference_search: [76.30, 29.70, 77.20, 30.40]
+  benchmark: null
+  s1:
+    start: "2017-01-01"
+    end: "2022-12-31"
+    flight_direction: null
