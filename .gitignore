@@ -1,0 +1,43 @@
+# --- credentials: never commit these ---
+.netrc
+_netrc
+*.netrc
+.cdsapirc
+.env
+*.env
+earthdata_token*
+secrets/
+
+# --- python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# --- data and outputs (large, regenerable) ---
+data/raw/
+data/hyp3/
+data/nisar/
+data/work/
+data/context/
+mintpy_work/
+checkpoints/
+runs/
+*.zip
+*.nc
+*.h5
+!tests/fixtures/*.h5
+
+# --- editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
