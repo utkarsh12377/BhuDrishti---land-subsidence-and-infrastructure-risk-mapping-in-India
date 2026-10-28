@@ -52,3 +52,9 @@ x:
 def test_unknown_region_raises():
     with pytest.raises(KeyError):
         get_region("atlantis")
+
+
+def test_nisar_and_recent_s1_windows_overlap():
+    for r in load_regions().values():
+        assert r.nisar is not None and r.s1_recent is not None
+        assert r.s1_recent.start < r.nisar.start < r.s1_recent.end

@@ -55,6 +55,8 @@ class Region:
     reference_search: BBox
     s1: Sentinel1Window
     benchmark: Benchmark | None = None
+    s1_recent: Sentinel1Window | None = None
+    nisar: Sentinel1Window | None = None  # same start/end shape; direction unused
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -96,7 +98,17 @@ def _region_from_dict(key: str, raw: dict[str, Any]) -> Region:
             period=(_parse_date(b["period"][0]), _parse_date(b["period"][1])),
         )
 
+    def window(name: str) -> Sentinel1Window | None:
+        w = raw.get(name)
+        if not w:
+            return None
+        win = Sentinel1Window(_parse_date(w["start"]), _parse_date(w["end"]))
+        if win.end <= win.start:
+            raise ValueError(f"{key}.{name}.end must be after start")
+        return win
+
     known = {"name", "state", "role", "centre", "aoi", "reference_search", "s1", "benchmark"}
+    known |= {"s1_recent", "nisar"}
     return Region(
         key=key,
         name=raw["name"],
@@ -107,6 +119,8 @@ def _region_from_dict(key: str, raw: dict[str, Any]) -> Region:
         reference_search=ref,
         s1=s1,
         benchmark=bench,
+        s1_recent=window("s1_recent"),
+        nisar=window("nisar"),
         extra={k: v for k, v in raw.items() if k not in known},
     )
 

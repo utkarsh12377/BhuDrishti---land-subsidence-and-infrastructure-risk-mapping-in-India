@@ -25,6 +25,14 @@ kapashera:
     start: "2014-10-01"
     end: "2020-12-31"
     flight_direction: null   # choose after the search summary; prefer the track with most dates
+  # Recent Sentinel-1 record overlapping NISAR, used as the "long record" reference for the
+  # research question (can a few months of NISAR recover the rate a long record gives?).
+  s1_recent:
+    start: "2024-01-01"
+    end: "2026-12-15"
+  nisar:
+    start: "2026-06-17"   # first PROVISIONAL acquisitions (BETA data before this are not used)
+    end: "2026-12-15"
 
 kurukshetra:
   name: Kurukshetra district, Haryana
@@ -38,6 +46,12 @@ kurukshetra:
   reference_search: [76.30, 29.70, 77.20, 30.40]
   benchmark: null
   s1:
-    start: "2017-01-01"
-    end: "2022-12-31"
+    start: "2024-01-01"
+    end: "2026-12-15"
     flight_direction: null
+  s1_recent:
+    start: "2024-01-01"
+    end: "2026-12-15"
+  nisar:
+    start: "2026-06-17"
+    end: "2026-12-15"
