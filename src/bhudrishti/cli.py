@@ -76,17 +76,27 @@ def _cmd_submit(args) -> int:
         print(status.message)
         return 1
     region_key, stack, net, budget = load_plan(Path(args.plan))
-    jobs = prepare_jobs(region_key, stack, net, looks=budget["looks"])
+    from bhudrishti.data.budget import credits_per_job
+
+    all_jobs = prepare_jobs(region_key, stack, net, looks=budget["looks"])
+    end = len(all_jobs) if args.limit is None else min(args.skip + args.limit, len(all_jobs))
+    jobs = all_jobs[args.skip : end]
+    if not jobs:
+        print("No jobs in the selected range.")
+        return 1
+    credits = credits_per_job("INSAR_ISCE_MULTI_BURST", budget["looks"], len(stack.burst_ids))
+    gb = budget["product_mb"] * len(jobs) / 1000
     print(
-        f"About to submit {len(jobs)} HyP3 jobs costing {budget['total_credits']} credits "
-        f"(~{budget['total_gb']:.1f} GB to download, links expire after 14 days)."
+        f"About to submit pairs {args.skip}..{end - 1} of {len(all_jobs)}: {len(jobs)} HyP3 jobs "
+        f"costing {credits * len(jobs)} credits (~{gb:.1f} GB to download, links expire after "
+        "14 days)."
     )
     if not args.yes:
         answer = input("Type 'yes' to submit: ").strip().lower()
         if answer != "yes":
             print("Cancelled. Nothing submitted.")
             return 1
-    manifest = Path(args.plan).with_name("submitted.json")
+    manifest = Path(args.plan).with_name(f"submitted_{args.skip}_{end - 1}.json")
     res = submit_jobs(
         jobs, n_bursts=len(stack.burst_ids), looks=budget["looks"], confirm=True, manifest=manifest
     )
@@ -160,6 +170,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("submit", help="submit a saved plan to HyP3 (asks first)")
     p.add_argument("plan")
+    p.add_argument("--skip", type=int, default=0, help="skip the first N pairs of the plan")
+    p.add_argument("--limit", type=int, help="submit at most N pairs (e.g. 10 for a pilot)")
     p.add_argument("--yes", action="store_true", help="skip the interactive confirmation")
     p.set_defaults(func=_cmd_submit)
 

@@ -60,3 +60,8 @@ def test_check_auth_reports_missing_netrc(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("NETRC", str(tmp_path / "nope"))
     assert main(["check-auth"]) == 1
     assert "No .netrc" in capsys.readouterr().out
+
+
+def test_submit_pilot_options():
+    args = build_parser().parse_args(["submit", "plan.json", "--limit", "10"])
+    assert args.skip == 0 and args.limit == 10 and not args.yes
