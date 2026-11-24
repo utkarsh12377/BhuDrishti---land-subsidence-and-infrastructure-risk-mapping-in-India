@@ -70,6 +70,8 @@ class SceneConfig:
     relief_rms_m: tuple[float, float] = (5.0, 40.0)
     n_bowls: tuple[int, int] = (0, 3)
     rate_range_m_yr: tuple[float, float] = (-0.15, -0.005)
+    seasonal_fraction: float = 0.3
+    accel_probability: float = 0.2
     n_neighbours: int = 3
 
 
@@ -140,7 +142,14 @@ def simulate_stack(cfg: SceneConfig | None = None, seed: int | None = None) -> S
     urban = smooth_mask(grid, float(rng.uniform(*cfg.urban_fraction)), px, rng)
     inc = np.deg2rad(rng.uniform(*sensor.incidence_deg))
 
-    bowls = random_bowls(rng, grid, n_range=cfg.n_bowls, rate_range_m_yr=cfg.rate_range_m_yr)
+    bowls = random_bowls(
+        rng,
+        grid,
+        n_range=cfg.n_bowls,
+        rate_range_m_yr=cfg.rate_range_m_yr,
+        seasonal_fraction=cfg.seasonal_fraction,
+        accel_probability=cfg.accel_probability,
+    )
     v_up = velocity_map(bowls, grid)
     los_def = displacement_series(bowls, grid, t) * np.cos(inc)  # vertical-only motion
 
