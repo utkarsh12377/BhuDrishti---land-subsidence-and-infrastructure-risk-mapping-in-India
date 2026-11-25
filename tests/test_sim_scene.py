@@ -75,3 +75,15 @@ def test_velocity_label_consistent_with_series():
     b = s.bowls[0]
     if b.accel_m_yr2 == 0:
         assert fit.velocity[centre] == pytest.approx(s.true_los_velocity[centre], rel=0.05)
+
+
+def test_variable_record_length():
+    lengths = {
+        len(
+            simulate_stack(
+                SceneConfig(grid=(8, 8), n_dates_range=(5, 9), drop_date_probability=0.0), seed=k
+            ).dates
+        )
+        for k in range(30)
+    }
+    assert lengths <= set(range(5, 10)) and len(lengths) > 2

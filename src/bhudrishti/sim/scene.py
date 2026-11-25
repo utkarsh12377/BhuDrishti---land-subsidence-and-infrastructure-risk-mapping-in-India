@@ -64,6 +64,7 @@ class SceneConfig:
     sensor: SensorPreset = SENTINEL1
     grid: tuple[int, int] = (64, 64)
     n_dates: int = 16
+    n_dates_range: tuple[int, int] | None = None  # if set, length drawn per scene
     first_date_range: tuple[date, date] = (date(2015, 1, 1), date(2026, 1, 1))
     drop_date_probability: float = 0.05
     urban_fraction: tuple[float, float] = (0.1, 0.5)
@@ -126,7 +127,10 @@ class SimulatedStack:
 def _dates(cfg: SceneConfig, rng: np.random.Generator) -> list[date]:
     lo, hi = cfg.first_date_range
     start = lo + timedelta(days=int(rng.integers(0, max((hi - lo).days, 1))))
-    dates = [start + timedelta(days=cfg.sensor.revisit_days * i) for i in range(cfg.n_dates)]
+    n = cfg.n_dates
+    if cfg.n_dates_range is not None:
+        n = int(rng.integers(cfg.n_dates_range[0], cfg.n_dates_range[1] + 1))
+    dates = [start + timedelta(days=cfg.sensor.revisit_days * i) for i in range(n)]
     keep = [dates[0]] + [d for d in dates[1:-1] if rng.random() >= cfg.drop_date_probability]
     return keep + [dates[-1]]
 
