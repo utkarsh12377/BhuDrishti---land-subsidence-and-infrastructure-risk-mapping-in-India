@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import partial
+from multiprocessing import get_context
 
 import numpy as np
 import torch
@@ -139,3 +141,17 @@ def check_no_leakage(*splits: Sequence[Sample]) -> None:
             if region in seen and seen[region] != i:
                 raise RegionLeakError(f"Region {region!r} appears in more than one split")
             seen[region] = i
+
+
+def precompute_samples(
+    cfg: SceneConfig, seeds: Sequence[int], n_slots: int = DEFAULT_SLOTS, processes: int = 1
+) -> list[Sample]:
+    """Generate many simulated samples once (optionally in parallel) to reuse across epochs.
+
+    On Windows, call this from under ``if __name__ == "__main__":`` when ``processes > 1``.
+    """
+    work = partial(simulated_sample, cfg, n_slots=n_slots)
+    if processes <= 1:
+        return [work(s) for s in seeds]
+    with get_context("spawn").Pool(processes) as pool:
+        return pool.map(work, list(seeds), chunksize=8)

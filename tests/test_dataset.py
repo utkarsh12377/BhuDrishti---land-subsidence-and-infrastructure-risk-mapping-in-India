@@ -7,6 +7,7 @@ from bhudrishti.ml.dataset import (
     SampleDataset,
     SimulatedDataset,
     check_no_leakage,
+    precompute_samples,
     seeds_for,
     simulated_sample,
     split_by_region,
@@ -60,3 +61,9 @@ def test_split_by_region_and_leak_detection():
 def test_sample_dataset_tensors():
     item = SampleDataset([_sample("a")])[0]
     assert item["x"].dtype.is_floating_point and item["valid"].dtype == item["valid"].dtype
+
+
+def test_precompute_matches_on_the_fly():
+    cached = precompute_samples(CFG, [3, 4])
+    assert np.array_equal(cached[0].x, simulated_sample(CFG, 3).x)
+    assert [s.meta["seed"] for s in cached] == [3, 4]
