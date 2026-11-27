@@ -22,7 +22,12 @@ from pathlib import Path
 import torch
 from torch.utils.data import ConcatDataset, DataLoader
 
-from bhudrishti.ml.dataset import SimulatedDataset, seeds_for
+from bhudrishti.ml.dataset import (
+    SampleDataset,
+    SimulatedDataset,
+    precompute_samples,
+    seeds_for,
+)
 from bhudrishti.ml.features import n_channels
 from bhudrishti.ml.losses import masked_gaussian_nll, masked_mse
 from bhudrishti.ml.unet import UNet
@@ -49,13 +54,22 @@ class TrainConfig:
     init: str | None = None
     num_workers: int = 0
     device: str = "auto"
+    cache: int = 0  # 1 = precompute all scenes once (faster epochs, more memory)
+    processes: int = 1  # worker processes for precomputing
+    min_dates: int = 5  # shortest record seen in training (5 dates = ~2 months)
 
 
-def scene_config(sensor: str, grid: int, n_slots: int) -> SceneConfig:
+def scene_config(sensor: str, grid: int, n_slots: int, min_dates: int = 5) -> SceneConfig:
+    """Record length varies per scene between ``min_dates`` and the slot count."""
     if sensor == "sentinel1":
-        return SceneConfig(sensor=SENTINEL1, grid=(grid, grid), n_dates=n_slots)
+        return SceneConfig(
+            sensor=SENTINEL1, grid=(grid, grid), n_dates=n_slots, n_dates_range=(min_dates, n_slots)
+        )
     if sensor == "nisar":
-        return nisar_config(grid=(grid, grid), n_dates=min(n_slots, 15))
+        top = min(n_slots, 15)
+        return nisar_config(
+            grid=(grid, grid), n_dates=top, n_dates_range=(min(min_dates, top), top)
+        )
     raise ValueError(f"Unknown sensor {sensor!r}")
 
 
@@ -63,8 +77,18 @@ def build_datasets(cfg: TrainConfig):
     sensors = ["sentinel1", "nisar"] if cfg.sensor == "mixed" else [cfg.sensor]
     train, val = [], []
     for k, sensor in enumerate(sensors):
-        sc = scene_config(sensor, cfg.grid, cfg.n_slots)
+        sc = scene_config(sensor, cfg.grid, cfg.n_slots, cfg.min_dates)
         off = cfg.seed_offset + k * 500_000
+        if cfg.cache:
+            tr = precompute_samples(
+                sc, seeds_for("train", cfg.n_train, off), cfg.n_slots, cfg.processes
+            )
+            va = precompute_samples(
+                sc, seeds_for("val", cfg.n_val, off), cfg.n_slots, cfg.processes
+            )
+            train.append(SampleDataset(tr, augment=True, seed=off))
+            val.append(SampleDataset(va))
+            continue
         train.append(
             SimulatedDataset(seeds_for("train", cfg.n_train, off), sc, cfg.n_slots, augment=True)
         )

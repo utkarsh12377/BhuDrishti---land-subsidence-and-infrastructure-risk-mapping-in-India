@@ -81,3 +81,9 @@ def test_predict_patch_and_scene_uncertainty():
     big = np.random.default_rng(1).normal(size=(6, 50, 70)).astype(np.float32)
     scene = predict_scene(model, big, patch=32, overlap=8, mc_samples=1)
     assert scene.mean.shape == (50, 70) and np.isfinite(scene.mean).all()
+
+
+def test_cached_training(tmp_path):
+    cfg = _tiny(tmp_path, cache=1)
+    result = train(cfg, log=lambda s: None)
+    assert len(result["history"]) == 2
