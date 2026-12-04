@@ -26,7 +26,8 @@ def baseline_velocity(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Velocity (cm/yr) and its 1-sigma from the model-input array ``x`` (C, H, W)."""
     disp = x[:n_slots].astype(float)  # cm
-    present = x[n_slots : 2 * n_slots, 0, 0] > 0.5
+    # A slot is present if any pixel has data in it (a single corner pixel may be masked).
+    present = x[n_slots : 2 * n_slots].reshape(n_slots, -1).max(axis=1) > 0.5
     coh, height = x[2 * n_slots], x[2 * n_slots + 1]
     disp = disp[present]
     t = np.flatnonzero(present) * SLOT_DAYS / 365.25

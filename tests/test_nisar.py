@@ -1,62 +1,23 @@
 from datetime import date
 
-import h5py
 import numpy as np
 import pytest
+from gunw_fixture import fake_gunw
 
 from bhudrishti.config import get_region
 from bhudrishti.data.nisar import (
     GunwFormatError,
     dates_from_name,
-    paths,
     read_gunw,
     search_gunw,
     total_bytes,
 )
 from bhudrishti.insar.phase import wavelength_from_frequency
 
-# A tiny HDF5 file laid out with the GUNW paths (synthetic test fixture, not a real product).
-
-
-def _fake_gunw(path, with_iono=True, drop=None):
-    p = paths()
-    ny, nx = 6, 8
-    x = 700000 + 80 * np.arange(nx) + 40
-    y = 3160000 - 80 * np.arange(ny) - 40
-    with h5py.File(path, "w") as f:
-
-        def put(key, value):
-            if key != drop:
-                f[p[key]] = value
-
-        phase = np.full((ny, nx), 2 * np.pi, "float32")
-        phase[0, 0] = -9999.0
-        put("unwrapped_phase", phase)
-        if p["unwrapped_phase"] in f:
-            f[p["unwrapped_phase"]].attrs["_FillValue"] = np.float32(-9999.0)
-        put("coherence", np.full((ny, nx), 0.8, "float32"))
-        put("connected_components", np.ones((ny, nx), "uint16"))
-        if with_iono:
-            put("ionosphere", np.full((ny, nx), np.pi, "float32"))
-        put("x", x)
-        put("y", y)
-        put("epsg", np.int32(32643))
-        put("center_frequency", np.float64(1.257e9))
-        put("reference_start", np.bytes_("2026-10-21T00:10:00.000000"))
-        put("secondary_start", np.bytes_("2026-11-02T00:10:00.000000"))
-        put("orbit_direction", np.bytes_("Ascending"))
-        heights = np.array([0.0, 500.0, 1000.0])
-        cy = np.linspace(y[0] + 200, y[-1] - 200, 3)
-        cx = np.linspace(x[0] - 200, x[-1] + 200, 4)
-        put("incidence_cube", np.full((3, 3, 4), 37.0))
-        put("cube_height", heights)
-        put("cube_y", cy)
-        put("cube_x", cx)
-
 
 def test_read_gunw_converts_phase_and_keeps_metadata(tmp_path):
     f = tmp_path / "NISAR_L2_GUNW_fake.h5"
-    _fake_gunw(f)
+    fake_gunw(f, fill_corner=True)
     ds = read_gunw(f)
     lam = wavelength_from_frequency(1.257e9)
     assert ds.attrs["crs"] == "EPSG:32643" and ds.attrs["wavelength_m"] == pytest.approx(lam)
@@ -71,7 +32,7 @@ def test_read_gunw_converts_phase_and_keeps_metadata(tmp_path):
 
 def test_missing_layer_is_a_clear_error(tmp_path):
     f = tmp_path / "bad.h5"
-    _fake_gunw(f, drop="coherence")
+    fake_gunw(f, drop="coherence")
     with pytest.raises(GunwFormatError, match="coherenceMagnitude"):
         read_gunw(f)
 
@@ -112,7 +73,7 @@ def test_name_parsing_and_sizes():
 
 def test_subset_reads_only_a_window(tmp_path):
     f = tmp_path / "g.h5"
-    _fake_gunw(f)
+    fake_gunw(f, fill_corner=True)
     # x centres 700040..700600, y centres 3159960..3159560
     ds = read_gunw(f, subset_xy=(700100, 3159700, 700300, 3159900))
     assert ds.sizes == {"y": 3, "x": 3}
@@ -122,7 +83,7 @@ def test_subset_reads_only_a_window(tmp_path):
 
 def test_read_from_file_object(tmp_path):
     f = tmp_path / "g.h5"
-    _fake_gunw(f)
+    fake_gunw(f, fill_corner=True)
     with open(f, "rb") as fh:
         ds = read_gunw(fh)
     assert ds.attrs["source"] == "g.h5"

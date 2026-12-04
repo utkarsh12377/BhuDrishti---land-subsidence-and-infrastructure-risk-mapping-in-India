@@ -185,16 +185,24 @@ def read_gunw(
     phase_sign: int = 1,
     incidence_height_m: float = 220.0,
     subset_xy: tuple[float, float, float, float] | None = None,
+    subset_lonlat: tuple[float, float, float, float] | None = None,
 ) -> xr.Dataset:
     """One GUNW file -> Dataset with LOS displacement (m, + towards satellite), coherence,
     connected components and incidence angle on the 80 m grid.
 
     ``path`` may be a local file or a file-like object (e.g. ``HTTPRangeFile``). With
     ``subset_xy`` (xmin, ymin, xmax, ymax in the product's UTM metres) only that window is read, so
-    a remote read fetches just the HDF5 chunks covering the study area.
+    a remote read fetches just the HDF5 chunks covering the study area. ``subset_lonlat`` (west,
+    south, east, north in degrees) does the same after converting to the product's UTM zone.
     """
     p = paths(freq, pol)
     with h5py.File(path, "r") as f:
+        epsg = int(np.ravel(_require(f, "epsg", p["epsg"])[()])[0])
+        if subset_lonlat is not None:
+            from pyproj import Transformer
+
+            to_utm = Transformer.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True)
+            subset_xy = to_utm.transform_bounds(*subset_lonlat)
         x_all = _require(f, "x", p["x"])[()]
         y_all = _require(f, "y", p["y"])[()]
         rs, cs = _window(x_all, y_all, subset_xy)
@@ -206,7 +214,6 @@ def read_gunw(
             phase[phase == fill] = np.nan
         coh = _require(f, "coherence", p["coherence"])[rs, cs].astype("float32")
         cc = _require(f, "connected_components", p["connected_components"])[rs, cs]
-        epsg = int(np.ravel(_require(f, "epsg", p["epsg"])[()])[0])
         freq_hz = float(np.ravel(_require(f, "center_frequency", p["center_frequency"])[()])[0])
         ref = _scalar_str(_require(f, "reference_start", p["reference_start"]))
         sec = _scalar_str(_require(f, "secondary_start", p["secondary_start"]))
