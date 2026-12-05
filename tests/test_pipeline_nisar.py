@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from itertools import pairwise
 from types import SimpleNamespace
 
 import numpy as np
@@ -7,12 +8,15 @@ from gunw_fixture import fake_gunw
 from pyproj import Transformer
 
 from bhudrishti.data.nisar import GunwRecord
+from bhudrishti.insar.reference import haversine_km
 from bhudrishti.pipeline.nisar import (
     chain_segments,
     estimate_velocity,
     fetch_subsets,
     latest_window,
     load_stack,
+    reference_velocity,
+    save_velocity,
     search_by_maturity,
 )
 
@@ -41,6 +45,17 @@ def test_chain_splits_at_gaps_and_prefers_validated():
     assert "7 dates" in best.describe() and best.tag == "A156_F016"
     short = latest_window(best, max_dates=4)
     assert len(short.dates) == 4 and short.dates[-1] == best.dates[-1]
+    # A window must also fit the 16 twelve-day slots (180 days) even with fewer dates.
+    long_gap = chain_segments([rec(0, 10), rec(10, 16)])[0]
+    assert latest_window(long_gap).dates == [D0 + timedelta(days=120), D0 + timedelta(days=192)]
+
+
+def test_overlapping_pairs_do_not_break_the_chain():
+    # 0->1->2, then a 24-day pair 2->4 alongside 2->3 and 3->4 (all real patterns seen on D106).
+    records = [rec(0), rec(1), rec(2, 4), rec(2), rec(3), rec(4)]
+    best = chain_segments(records)[0]
+    assert len(best.dates) == 6 and best.dates[-1] == D0 + timedelta(days=60)
+    assert all(a.secondary == b.reference for a, b in pairwise(best.records))
 
 
 def test_search_by_maturity_tags_records():
@@ -68,7 +83,12 @@ def _bowl(shape, rate_m_per_yr):
 
 def test_end_to_end_on_synthetic_chain(tmp_path):
     """SYNTHETIC GUNW chain over Kapashera's UTM zone: a -10 cm/yr LOS bowl must come back."""
-    region = SimpleNamespace(key="test", aoi=(77.00, 28.45, 77.20, 28.62))
+    region = SimpleNamespace(
+        key="test",
+        aoi=(77.00, 28.45, 77.20, 28.62),
+        reference_search=(76.9, 28.4, 77.3, 28.7),
+        centre=(77.08, 28.55),
+    )
     to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32643", always_xy=True)
     x0, y0 = to_utm.transform(77.08, 28.55)
     shape = (32, 32)
@@ -115,6 +135,17 @@ def test_end_to_end_on_synthetic_chain(tmp_path):
     vertical = float(ds.baseline_vertical[16, 16])
     assert vertical == pytest.approx(centre / np.cos(np.deg2rad(37.0)), rel=1e-3)
     assert ds.attrs["n_dates"] == 10 and ds.attrs["model"] == "none"
+
+    # Reference point: coherent, away from the bowl centre, and the map becomes zero there.
+    ref, text = reference_velocity(ds, region, exclude_radius_km=1.0)  # scene is 2.5 km wide
+    lon, lat = (float(v) for v in ref.attrs["reference_lonlat"].split(","))
+    assert "Reference pixel" in text
+    assert haversine_km(lon, lat, *region.centre) >= 1.0
+    r, c = np.unravel_index(np.nanargmin(np.abs(ref.baseline_los.values)), ref.baseline_los.shape)
+    assert abs(float(ref.baseline_los[r, c])) < 0.05
+    assert float(ref.baseline_los[16, 16]) == pytest.approx(-10.0, abs=0.7)
+    out = save_velocity(ref, region, "A156_F016", root=tmp_path / "results")
+    assert out.exists()
 
 
 def test_model_branch_shapes(tmp_path):

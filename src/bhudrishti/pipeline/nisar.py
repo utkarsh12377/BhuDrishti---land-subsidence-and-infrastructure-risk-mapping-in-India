@@ -30,6 +30,7 @@ from bhudrishti.ml.features import ModelInput, stack_to_input
 
 MATURITY_ORDER = ("VALIDATED", "PROVISIONAL", "BETA")
 MAX_MODEL_DATES = 15  # the NISAR fine-tuning saw 5-15 dates
+MAX_SPAN_DAYS = 15 * 12  # 16 slots of 12 days
 
 
 @dataclass
@@ -101,21 +102,52 @@ def chain_segments(records: Sequence[GunwRecord]) -> list[Segment]:
 
     segments: list[Segment] = []
     for (direction, track, frame), by_pair in groups.items():
-        current: Segment | None = None
-        for pair in sorted(by_pair):
-            rec = by_pair[pair]
-            if current is not None and current.records[-1].secondary == rec.reference:
-                current.records.append(rec)
-                continue
-            current = Segment(direction, track, frame, [rec])
-            segments.append(current)
+        edges = dict(by_pair)
+        # Products can overlap (a 24-day pair next to two 12-day pairs), so a simple left-to-right
+        # pass would break chains that do connect. Take the longest path through the date graph,
+        # remove its pairs, and repeat to list the remaining chains.
+        while edges:
+            path = _longest_path(edges)
+            segments.append(Segment(direction, track, frame, path))
+            for r in path:
+                del edges[(r.reference, r.secondary)]
     return sorted(segments, key=lambda s: (-len(s.dates), -s.dates[-1].toordinal()))
 
 
-def latest_window(segment: Segment, max_dates: int = MAX_MODEL_DATES) -> Segment:
-    """The most recent ``max_dates`` dates of a segment."""
-    keep = segment.records[-(max_dates - 1) :]
-    return replace(segment, records=list(keep))
+def _longest_path(edges: dict[tuple[date, date], GunwRecord]) -> list[GunwRecord]:
+    """Chain with the most dates (ties: more mature products, then the most recent end)."""
+    incoming: dict[date, list[tuple[date, date]]] = defaultdict(list)
+    for a, b in edges:
+        incoming[b].append((a, b))
+    nodes = sorted({d for pair in edges for d in pair})
+    # score = (dates in chain, -sum of maturity ranks); prev = edge used to reach the node
+    best: dict[date, tuple[tuple[int, int], tuple[date, date] | None]] = {
+        d: ((1, 0), None) for d in nodes
+    }
+    for d in nodes:  # ascending, so every predecessor is final
+        for a, b in incoming[d]:
+            (n, m), _ = best[a]
+            score = (n + 1, m - _rank(edges[(a, b)].maturity))
+            if score > best[d][0]:
+                best[d] = (score, (a, b))
+    end = max(nodes, key=lambda d: (best[d][0], d))
+    path = []
+    while best[end][1] is not None:
+        a, b = best[end][1]
+        path.append(edges[(a, b)])
+        end = a
+    return path[::-1]
+
+
+def latest_window(
+    segment: Segment, max_dates: int = MAX_MODEL_DATES, max_span_days: int = MAX_SPAN_DAYS
+) -> Segment:
+    """The most recent part of a segment with at most ``max_dates`` dates and a span that fits
+    the model's 16 twelve-day slots."""
+    keep = list(segment.records[-(max_dates - 1) :])
+    while len(keep) > 1 and (keep[-1].secondary - keep[0].reference).days > max_span_days:
+        keep.pop(0)
+    return replace(segment, records=keep)
 
 
 # --- reading the AOI ------------------------------------------------------------------------
@@ -329,3 +361,48 @@ def estimate_velocity(
         mask=json.dumps(report.reasons),
     )
     return ds
+
+
+def lonlat_grid(x: np.ndarray, y: np.ndarray, crs: str) -> tuple[np.ndarray, np.ndarray]:
+    from pyproj import Transformer
+
+    xx, yy = np.meshgrid(x, y)
+    return Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(xx, yy)
+
+
+def reference_velocity(
+    ds: xr.Dataset, region: Region, exclude_radius_km: float = 5.0
+) -> tuple[xr.Dataset, str]:
+    """Re-reference every velocity map to one stable, coherent pixel (same rules as Sentinel-1:
+    high coherence, inside ``reference_search``, at least 5 km from the known subsidence centre,
+    smooth first-pass velocity). Returns the new dataset and a plain-language explanation."""
+    from bhudrishti.insar.reference import apply_reference, choose_reference
+
+    lon, lat = lonlat_grid(ds.x.values, ds.y.values, ds.attrs["crs"])
+    first_pass = ds["model_los"] if "model_los" in ds else ds["baseline_los"]
+    choice = choose_reference(
+        ds.mean_coherence.values,
+        lon,
+        lat,
+        valid=ds.valid.values.astype(bool),
+        search_box=region.reference_search,
+        exclude_centres=[region.centre],
+        exclude_radius_km=exclude_radius_km,
+        velocity=first_pass.values / 100.0,  # m/yr, as choose_reference expects
+        min_coherence=0.7,  # L-band 12-day coherence; relaxed further if needed
+    )
+    out = ds.copy()
+    for name in ds.data_vars:
+        if name.endswith(("_los", "_vertical")):
+            out[name] = (ds[name].dims, apply_reference(ds[name].values, choice.row, choice.col))
+    text = choice.explain()
+    out.attrs.update(reference=text, reference_lonlat=f"{choice.lon:.5f},{choice.lat:.5f}")
+    return out, text
+
+
+def save_velocity(ds: xr.Dataset, region: Region, tag: str, root: Path | None = None) -> Path:
+    out_dir = (root or REPO_ROOT / "results") / region.key
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"nisar_{tag}_velocity.nc"
+    ds.to_netcdf(path, engine="scipy")
+    return path

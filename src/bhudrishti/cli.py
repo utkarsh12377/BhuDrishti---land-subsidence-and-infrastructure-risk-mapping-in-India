@@ -10,6 +10,12 @@ Sentinel-1 workflow for one track::
     bhudrishti prepare-mintpy kapashera -d ascending -p 27
     smallbaselineApp.py mintpy_work/kapashera_A027/kapashera_A027.cfg --work-dir mintpy_work/kapashera_A027
     bhudrishti compare kapashera -d ascending -p 27
+
+NISAR short-record workflow (reads only the study-area part of each GUNW over HTTP)::
+
+    bhudrishti nisar-search kapashera                 # continuous 12-day chains, no login
+    bhudrishti nisar-fetch kapashera                  # measures the first read, then asks
+    bhudrishti nisar-run kapashera --checkpoint runs/sim/nisar_ft/best.pt
 """
 
 from __future__ import annotations
@@ -139,6 +145,95 @@ def _cmd_compare(args) -> int:
     return 0
 
 
+def _nisar_segment(args):
+    from bhudrishti.pipeline.nisar import chain_segments, latest_window, search_by_maturity
+
+    region = get_region(args.region)
+    levels = ("VALIDATED", "PROVISIONAL") if not args.validated_only else ("VALIDATED",)
+    segments = chain_segments(search_by_maturity(region, levels))
+    if not segments:
+        raise SystemExit(f"No NISAR GUNW products over {region.name}.")
+    return region, segments, latest_window(segments[args.segment])
+
+
+def _cmd_nisar_search(args) -> int:
+    region, segments, chosen = _nisar_segment(args)
+    print(f"Continuous NISAR GUNW chains over {region.name} (longest first):")
+    for i, s in enumerate(segments[:10]):
+        print(f"  [{i}] {s.describe()}")
+    print(f"Selected [{args.segment}] -> model window: {chosen.describe()}")
+    return 0
+
+
+def _cmd_nisar_fetch(args) -> int:
+    from bhudrishti.data.credentials import check_netrc
+    from bhudrishti.data.remote import HTTPRangeFile, earthdata_session
+    from bhudrishti.pipeline.nisar import fetch_subsets
+
+    status = check_netrc()
+    if not status.ready:
+        print(status.message)
+        return 1
+    region, _, seg = _nisar_segment(args)
+    whole = sum(r.bytes or 0 for r in seg.records) / 1e9
+    print(f"{seg.describe()}\nWhole files would be {whole:.1f} GB; only the AOI window is read.")
+    session = earthdata_session()
+    fetched = []
+
+    def open_remote(rec):
+        fh = HTTPRangeFile(rec.url, session, block_size=1 << 20)
+        fetched.append(fh)
+        return fh
+
+    fetch_subsets(
+        region, type(seg)(seg.direction, seg.track, seg.frame, seg.records[:1]), open_remote
+    )
+    if fetched and len(seg.records) > 1 and not args.yes:
+        est = fetched[0].bytes_fetched * (len(seg.records) - 1) / 1e6
+        answer = input(
+            f"First file needed {fetched[0].bytes_fetched / 1e6:.1f} MB. "
+            f"Read the other {len(seg.records) - 1} (~{est:.0f} MB)? Type 'yes': "
+        )
+        if answer.strip().lower() != "yes":
+            print("Stopped after the first file.")
+            return 1
+    fetch_subsets(region, seg, open_remote)
+    total = sum(f.bytes_fetched for f in fetched) / 1e6
+    print(f"Done: {len(seg.records)} subsets, {total:.0f} MB read in total.")
+    return 0
+
+
+def _cmd_nisar_run(args) -> int:
+    from bhudrishti.data.dem import dem_on_grid
+    from bhudrishti.pipeline.nisar import (
+        estimate_velocity,
+        load_stack,
+        reference_velocity,
+        save_velocity,
+        subset_dir,
+    )
+
+    region, _, seg = _nisar_segment(args)
+    folder = subset_dir(region, seg)
+    paths = [folder / f"{Path(r.granule).stem}.nc" for r in seg.records]
+    missing = [p.name for p in paths if not p.exists()]
+    if missing:
+        print(f"{len(missing)} subsets missing in {folder}; run nisar-fetch first.")
+        return 1
+    stack = load_stack(paths)
+    dem = dem_on_grid(stack.x, stack.y, stack.crs)
+    model = None
+    if args.checkpoint:
+        from bhudrishti.ml.train import load_checkpoint
+
+        model, _ = load_checkpoint(args.checkpoint)
+    ds = estimate_velocity(stack, dem, model=model, mc_samples=args.mc_samples)
+    ds, text = reference_velocity(ds, region)
+    print(text)
+    print(f"Saved {save_velocity(ds, region, seg.tag)}")
+    return 0
+
+
 def _track_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("region")
     p.add_argument("-d", "--direction", required=True, choices=["ascending", "descending"])
@@ -191,6 +286,30 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("compare", help="sign check and benchmark comparison of a MintPy run")
     _track_args(p)
     p.set_defaults(func=_cmd_compare)
+
+    def nisar_args(p):
+        p.add_argument("region")
+        p.add_argument(
+            "--segment", type=int, default=0, help="index from nisar-search (0 = longest)"
+        )
+        p.add_argument("--validated-only", action="store_true")
+
+    p = sub.add_parser("nisar-search", help="continuous NISAR GUNW chains (no login needed)")
+    nisar_args(p)
+    p.set_defaults(func=_cmd_nisar_search)
+
+    p = sub.add_parser(
+        "nisar-fetch", help="read the AOI window of each GUNW (asks after the first)"
+    )
+    nisar_args(p)
+    p.add_argument("--yes", action="store_true")
+    p.set_defaults(func=_cmd_nisar_fetch)
+
+    p = sub.add_parser("nisar-run", help="model and baseline velocity from fetched NISAR subsets")
+    nisar_args(p)
+    p.add_argument("--checkpoint", help="U-Net checkpoint (trained on simulated data)")
+    p.add_argument("--mc-samples", type=int, default=16)
+    p.set_defaults(func=_cmd_nisar_run)
     return parser
 
 
