@@ -33,3 +33,16 @@ Network: each date paired with its next 3 dates within 60 days, plus ~1-year pai
 
 Submit with `bhudrishti submit data/work/<region>/<track>/plan.json`. It prints the cost and waits
 for you to type `yes`.
+
+## NISAR (no HyP3 credits)
+
+NISAR GUNW products are already processed by the mission; downloading them costs no credits but
+needs an Earthdata login (`.netrc`).
+
+| Region | Chain used | Products | Whole files | What we read |
+|---|---|---|---|---|
+| Kapashera | D034/F074, last 14 dates | 13 | ~29 GB | AOI window only; measured on the first file, then you are asked |
+| Kurukshetra | A055/F017, last 15 dates within 180 days | 14 | ~31 GB | same |
+
+My expectation for an AOI read is tens of MB per product (three 80 m layers over ~20x20 km plus
+HDF5 metadata), but that is **an estimate until the first read is measured**.

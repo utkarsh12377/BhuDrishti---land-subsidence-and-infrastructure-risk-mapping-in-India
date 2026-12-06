@@ -94,6 +94,46 @@ The official product specification (JPL D-102272) could not be read as text on 2
 reader in `bhudrishti.data.nisar` checks every path and fails with a clear message if one is
 missing, rather than guessing.
 
+### What is actually available over our regions (live ASF search, 2026-12-18)
+
+`bhudrishti nisar-search <region>` repeats this. Records are VALIDATED + PROVISIONAL GUNW; a
+"chain" is a run of pairs that join end to end (see `bhudrishti.pipeline.nisar`). Mean file size
+is ASF's own `bytes` field.
+
+| Region | GUNW records | Mean file | Longest chains (track/frame: dates, span) |
+|---|---|---|---|
+| Kapashera | 44 | 2.24 GB | D034/F074: 14 dates, 2026-06-16 .. 12-13 (180 d); D106/F074: 14 dates, 2026-05-28 .. 12-06 (192 d); A156/F016: 8 dates, 2026-09-17 .. 12-10 |
+| Kurukshetra | 94 | 2.20 GB | A055/F017: 16 dates, 2026-06-06 .. 12-15 (192 d); D106/F073: 14 dates (180 d); D106/F074: 14 dates (216 d); D034/F073: 13 dates (180 d) |
+
+Notes:
+
+* Every long chain mixes PROVISIONAL (before 21 Oct 2026) and VALIDATED products; outputs record
+  the mix in a `maturities` attribute.
+* Some chains bridge the 27 Jul - 10 Aug 2026 gap with a 24-day pair; others break there.
+* A few PROVISIONAL products have acquisitions before 17 Jun 2026 (as early as 4 May). They are
+  real ASF records; we keep them and flag them.
+* The model sees at most 15 dates spanning at most 180 days (16 twelve-day slots), so the most
+  recent window of each chain is used.
+
+### Reading only the study area
+
+Whole files are 2.2-2.4 GB, so 14 of them would be about 31 GB. `HTTPRangeFile`
+(`bhudrishti.data.remote`) lets h5py fetch only the HDF5 chunks that cover the AOI, through HTTP
+range requests with the Earthdata session. `bhudrishti nisar-fetch` reads one file, prints how many
+MB that actually took, and asks before reading the rest. Range requests on the redirected
+download URL are standard HTTP; whether the NISAR bucket honours them will be confirmed on the
+first real read (the code stops with a clear error if a server ignores the `Range` header).
+
+### Height for NISAR: Copernicus GLO-30 DEM
+
+GUNW files have no DEM on the 80 m grid, so `bhudrishti.data.dem` resamples the public Copernicus
+GLO-30 DEM (Cloud Optimized GeoTIFF tiles, AWS Open Data, no login;
+https://copernicus-dem-30m.s3.amazonaws.com/readme.html, checked 2026-12-18; tile URL pattern
+verified with an HTTP HEAD request). It is a surface model (includes buildings), which is fine for
+recognising height-correlated atmospheric delay. Attribution: "Produced using Copernicus
+WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under
+COPERNICUS by the European Union and ESA; all rights reserved."
+
 ## Kapashera benchmark
 
 Garg S, Motagh M, Indu J, Karanam V (2022). *Tracking hidden crisis in India's capital from space:
