@@ -16,6 +16,12 @@ NISAR short-record workflow (reads only the study-area part of each GUNW over HT
     bhudrishti nisar-search kapashera                 # continuous 12-day chains, no login
     bhudrishti nisar-fetch kapashera                  # measures the first read, then asks
     bhudrishti nisar-run kapashera --checkpoint runs/sim/nisar_ft/best.pt
+
+Infrastructure screening (stretches and hexagon neighbourhoods, never single buildings)::
+
+    bhudrishti osm kapashera                          # railways and major roads (OSM, ODbL)
+    bhudrishti risk kapashera --mintpy -d ascending -p 27
+    bhudrishti risk kapashera --nisar results/kapashera/nisar_D034_F074_velocity.nc
 """
 
 from __future__ import annotations
@@ -234,6 +240,43 @@ def _cmd_nisar_run(args) -> int:
     return 0
 
 
+def _osm_lines(region):
+    from bhudrishti.config import REPO_ROOT
+    from bhudrishti.risk.osm import fetch_lines
+
+    return fetch_lines(region.aoi, cache=REPO_ROOT / "data" / "osm" / f"{region.key}.json")
+
+
+def _cmd_osm(args) -> int:
+    region = get_region(args.region)
+    lines = _osm_lines(region)
+    km = lines.to_crs(lines.estimate_utm_crs()).length / 1000
+    print(f"{len(lines)} OSM ways over {region.name} (c) OpenStreetMap contributors, ODbL")
+    print(km.groupby([lines.asset, lines.subtype]).sum().round(1).to_string())
+    return 0
+
+
+def _cmd_risk(args) -> int:
+    from bhudrishti.pipeline.risk import grid_from_mintpy, grid_from_nisar, run_risk
+    from bhudrishti.pipeline.s1 import MINTPY_WORK, track_tag
+
+    region = get_region(args.region)
+    if args.nisar:
+        grid = grid_from_nisar(Path(args.nisar), args.method)
+        source = {"sensor": "NISAR", "file": Path(args.nisar).name, "method": args.method}
+    elif args.mintpy:
+        work = MINTPY_WORK / f"{region.key}_{track_tag(args.direction, args.path)}"
+        grid = grid_from_mintpy(work)
+        source = {"sensor": "Sentinel-1", "mintpy": work.name, "method": "MintPy SBAS"}
+    else:
+        print("Give --mintpy (with -d/-p) or --nisar FILE.")
+        return 1
+    stretches, hexes, out = run_risk(region, grid, _osm_lines(region), source)
+    print(stretches.risk_class.value_counts().to_string())
+    print(f"Wrote {out}")
+    return 0
+
+
 def _track_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("region")
     p.add_argument("-d", "--direction", required=True, choices=["ascending", "descending"])
@@ -310,6 +353,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--checkpoint", help="U-Net checkpoint (trained on simulated data)")
     p.add_argument("--mc-samples", type=int, default=16)
     p.set_defaults(func=_cmd_nisar_run)
+
+    p = sub.add_parser("osm", help="fetch railways and major roads from OpenStreetMap (cached)")
+    p.add_argument("region")
+    p.set_defaults(func=_cmd_osm)
+
+    p = sub.add_parser("risk", help="rank stretches and hexagons from a velocity map")
+    p.add_argument("region")
+    p.add_argument("--mintpy", action="store_true", help="use the MintPy run of -d/-p")
+    p.add_argument("-d", "--direction", choices=["ascending", "descending"])
+    p.add_argument("-p", "--path", type=int)
+    p.add_argument("--nisar", help="velocity file from nisar-run")
+    p.add_argument("--method", choices=["model", "baseline"], default="model")
+    p.set_defaults(func=_cmd_risk)
     return parser
 
 

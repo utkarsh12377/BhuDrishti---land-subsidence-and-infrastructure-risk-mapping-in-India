@@ -1,0 +1,13 @@
+# Screening-score settings (see src/bhudrishti/risk/score.py). These are judgement calls for a
+# first look, not engineering limits. Change them here; every output records the values used.
+
+rate_full_cm: 5.0        # worst-tenth sinking rate (cm/yr) that gives the full rate score
+gradient_full_mm: 10.0   # along-line change (mm/yr per 100 m) that gives the full gradient score
+w_rate: 0.6
+w_gradient: 0.4
+min_coverage: 0.3        # share of pixels in the buffer that survived masking
+min_pixels: 3
+high: 0.6                # score thresholds for High / Medium (below = Low)
+medium: 0.3
+snr_min: 2.0             # |worst-tenth rate| must exceed this many sigma for "high" confidence
+hex_spread_full_cm: 3.0  # median minus worst-tenth rate inside a hexagon for the full spread score

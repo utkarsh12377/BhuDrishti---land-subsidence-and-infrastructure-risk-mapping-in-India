@@ -28,6 +28,7 @@ data/hyp3/
 data/nisar/
 data/work/
 data/context/
+data/osm/
 mintpy_work/
 checkpoints/
 runs/

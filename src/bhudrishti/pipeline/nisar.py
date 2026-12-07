@@ -321,6 +321,7 @@ def estimate_velocity(
         "baseline_los": bl_v,
         "baseline_los_std": bl_s,
         "baseline_vertical": bl_v / cos_inc,
+        "baseline_vertical_std": bl_s / cos_inc,
     }
     if model is not None:
         from bhudrishti.ml.infer import predict_scene
@@ -333,6 +334,7 @@ def estimate_velocity(
             model_los_std=pred.total_std,
             model_los_epistemic_std=pred.epistemic_std,
             model_vertical=model_los / cos_inc,
+            model_vertical_std=pred.total_std / cos_inc,
         )
 
     ds = xr.Dataset(
