@@ -54,6 +54,8 @@ def seeds_for(split: str, n: int, offset: int = 0) -> range:
         raise ValueError(f"split must be one of {sorted(SEED_BLOCKS)}")
     if n > 1_000_000:
         raise ValueError("at most 1,000,000 scenes per split")
+    if offset < 0 or offset + n > 1_000_000:
+        raise ValueError("offset + n must stay inside the split's block of 1,000,000 seeds")
     start = SEED_BLOCKS[split] + offset
     return range(start, start + n)
 

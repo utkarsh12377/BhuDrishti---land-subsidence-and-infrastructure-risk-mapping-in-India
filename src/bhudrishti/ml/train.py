@@ -57,6 +57,9 @@ class TrainConfig:
     cache: int = 0  # 1 = precompute all scenes once (faster epochs, more memory)
     processes: int = 1  # worker processes for precomputing
     min_dates: int = 5  # shortest record seen in training (5 dates = ~2 months)
+    fresh: int = (
+        0  # 1 = new training scenes every epoch (generated on the fly; nothing to memorise)
+    )
 
 
 def scene_config(sensor: str, grid: int, n_slots: int, min_dates: int = 5) -> SceneConfig:
@@ -73,12 +76,21 @@ def scene_config(sensor: str, grid: int, n_slots: int, min_dates: int = 5) -> Sc
     raise ValueError(f"Unknown sensor {sensor!r}")
 
 
-def build_datasets(cfg: TrainConfig):
+def build_datasets(cfg: TrainConfig, epoch: int = 0):
+    """Training and validation sets. With ``cfg.fresh`` the training seeds move on by
+    ``n_train`` every epoch (validation seeds never change)."""
     sensors = ["sentinel1", "nisar"] if cfg.sensor == "mixed" else [cfg.sensor]
     train, val = [], []
     for k, sensor in enumerate(sensors):
         sc = scene_config(sensor, cfg.grid, cfg.n_slots, cfg.min_dates)
         off = cfg.seed_offset + k * 500_000
+        if cfg.fresh:
+            train_off = off + epoch * cfg.n_train
+            train.append(
+                SimulatedDataset(seeds_for("train", cfg.n_train, train_off), sc, cfg.n_slots, True)
+            )
+            val.append(SimulatedDataset(seeds_for("val", cfg.n_val, off), sc, cfg.n_slots))
+            continue
         if cfg.cache:
             tr = precompute_samples(
                 sc, seeds_for("train", cfg.n_train, off), cfg.n_slots, cfg.processes
@@ -156,6 +168,11 @@ def train(cfg: TrainConfig, log=print) -> dict:
 
     history, best = [], float("inf")
     for epoch in range(cfg.epochs):
+        if cfg.fresh and epoch > 0:
+            train_ds, _ = build_datasets(cfg, epoch)
+            train_dl = DataLoader(
+                train_ds, batch_size=cfg.batch_size, shuffle=True, num_workers=cfg.num_workers
+            )
         model.train()
         t0, running = time.time(), 0.0
         for batch in train_dl:

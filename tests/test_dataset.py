@@ -67,3 +67,24 @@ def test_precompute_matches_on_the_fly():
     cached = precompute_samples(CFG, [3, 4])
     assert np.array_equal(cached[0].x, simulated_sample(CFG, 3).x)
     assert [s.meta["seed"] for s in cached] == [3, 4]
+
+
+def test_fresh_training_seeds_move_each_epoch_and_validation_does_not():
+    from bhudrishti.ml.train import TrainConfig, build_datasets
+
+    cfg = TrainConfig(n_train=4, n_val=2, fresh=1, grid=32)
+    tr0, va0 = build_datasets(cfg, epoch=0)
+    tr1, va1 = build_datasets(cfg, epoch=1)
+    seeds = lambda ds: [s for d in ds.datasets for s in d.seeds]  # noqa: E731
+    assert seeds(tr0) == [0, 1, 2, 3] and seeds(tr1) == [4, 5, 6, 7]
+    assert seeds(va0) == seeds(va1)
+    assert not set(seeds(tr0)) & set(seeds(va0))
+
+
+def test_seed_blocks_cannot_overflow():
+    import pytest
+
+    from bhudrishti.ml.dataset import seeds_for
+
+    with pytest.raises(ValueError, match="block"):
+        seeds_for("train", 10, offset=999_995)

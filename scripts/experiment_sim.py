@@ -195,6 +195,11 @@ def main() -> None:
     p.add_argument("--mc-samples", type=int, default=8)
     p.add_argument("--runs", default="runs/sim")
     p.add_argument("--out", default="results/simulated")
+    p.add_argument(
+        "--fresh", action="store_true", help="new training scenes every epoch (GPU runs)"
+    )
+    p.add_argument("--workers", type=int, default=0, help="DataLoader workers (with --fresh)")
+    p.add_argument("--device", default="auto")
     args = p.parse_args()
 
     out = Path(args.out)
@@ -208,7 +213,10 @@ def main() -> None:
         n_val=args.n_val,
         epochs=args.epochs,
         base=args.base,
-        cache=1,
+        cache=0 if args.fresh else 1,
+        fresh=int(args.fresh),
+        num_workers=args.workers,
+        device=args.device,
         processes=args.processes,
     )
     train(s1_cfg)
@@ -221,7 +229,10 @@ def main() -> None:
         base=args.base,
         lr=3e-4,
         init=f"{args.runs}/s1/best.pt",
-        cache=1,
+        cache=0 if args.fresh else 1,
+        fresh=int(args.fresh),
+        num_workers=args.workers,
+        device=args.device,
         processes=args.processes,
         seed_offset=100_000,
     )
