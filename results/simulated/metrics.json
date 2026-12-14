@@ -1,0 +1,216 @@
+{
+ "WARNING": "SIMULATED DATA - these metrics describe performance on synthetic stacks only",
+ "deform_threshold_cm_yr": -1.0,
+ "nisar_lengths": [
+  5,
+  8,
+  11,
+  15
+ ],
+ "config": {
+  "n_train": 1500,
+  "n_val": 150,
+  "n_test": 150,
+  "epochs": 12,
+  "ft_train": 800,
+  "ft_epochs": 6,
+  "base": 32,
+  "processes": 4,
+  "mc_samples": 8,
+  "runs": "runs/sim",
+  "out": "results/simulated"
+ },
+ "tests": {
+  "Sentinel-1 2-6 months": {
+   "baseline": {
+    "n_pixels": 372642,
+    "rmse": 6.7473,
+    "mae": 4.5027,
+    "bias": 0.2231,
+    "rmse_deforming": 6.9549,
+    "rmse_stable": 6.734,
+    "precision": 0.0856,
+    "recall": 0.5818,
+    "f1": 0.1493,
+    "coverage_95": 0.8955
+   },
+   "model_s1_zero_shot": {
+    "n_pixels": 372642,
+    "rmse": 0.8237,
+    "mae": 0.3184,
+    "bias": 0.0447,
+    "rmse_deforming": 3.2354,
+    "rmse_stable": 0.243,
+    "precision": 0.4766,
+    "recall": 0.0614,
+    "f1": 0.1088,
+    "coverage_95": 0.9626
+   },
+   "model_nisar_ft": {
+    "n_pixels": 372642,
+    "rmse": 0.8236,
+    "mae": 0.351,
+    "bias": 0.001,
+    "rmse_deforming": 3.2295,
+    "rmse_stable": 0.2477,
+    "precision": 0.6638,
+    "recall": 0.0454,
+    "f1": 0.085,
+    "coverage_95": 0.9663
+   }
+  },
+  "NISAR 5 dates": {
+   "baseline": {
+    "n_pixels": 611881,
+    "rmse": 18.7154,
+    "mae": 14.9065,
+    "bias": 0.1728,
+    "rmse_deforming": 18.7992,
+    "rmse_stable": 18.7101,
+    "precision": 0.0624,
+    "recall": 0.5068,
+    "f1": 0.1111,
+    "coverage_95": 0.848
+   },
+   "model_s1_zero_shot": {
+    "n_pixels": 611881,
+    "rmse": 0.8259,
+    "mae": 0.337,
+    "bias": 0.0278,
+    "rmse_deforming": 3.254,
+    "rmse_stable": 0.2486,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "coverage_95": 0.9587
+   },
+   "model_nisar_ft": {
+    "n_pixels": 611881,
+    "rmse": 0.8195,
+    "mae": 0.3585,
+    "bias": -0.0038,
+    "rmse_deforming": 3.2265,
+    "rmse_stable": 0.2485,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "coverage_95": 0.9623
+   }
+  },
+  "NISAR 8 dates": {
+   "baseline": {
+    "n_pixels": 611386,
+    "rmse": 9.2778,
+    "mae": 7.3747,
+    "bias": 0.182,
+    "rmse_deforming": 9.2259,
+    "rmse_stable": 9.2813,
+    "precision": 0.0723,
+    "recall": 0.5274,
+    "f1": 0.1272,
+    "coverage_95": 0.8967
+   },
+   "model_s1_zero_shot": {
+    "n_pixels": 611386,
+    "rmse": 0.8686,
+    "mae": 0.3561,
+    "bias": 0.0303,
+    "rmse_deforming": 3.2823,
+    "rmse_stable": 0.291,
+    "precision": 0.11,
+    "recall": 0.0194,
+    "f1": 0.033,
+    "coverage_95": 0.9547
+   },
+   "model_nisar_ft": {
+    "n_pixels": 611386,
+    "rmse": 0.8593,
+    "mae": 0.3717,
+    "bias": 0.0058,
+    "rmse_deforming": 3.2685,
+    "rmse_stable": 0.2711,
+    "precision": 0.136,
+    "recall": 0.006,
+    "f1": 0.0115,
+    "coverage_95": 0.9595
+   }
+  },
+  "NISAR 11 dates": {
+   "baseline": {
+    "n_pixels": 612132,
+    "rmse": 5.9243,
+    "mae": 4.7026,
+    "bias": 0.1737,
+    "rmse_deforming": 6.1968,
+    "rmse_stable": 5.9119,
+    "precision": 0.0515,
+    "recall": 0.5244,
+    "f1": 0.0938,
+    "coverage_95": 0.9047
+   },
+   "model_s1_zero_shot": {
+    "n_pixels": 612132,
+    "rmse": 0.7608,
+    "mae": 0.3088,
+    "bias": -0.0349,
+    "rmse_deforming": 3.3273,
+    "rmse_stable": 0.3377,
+    "precision": 0.0991,
+    "recall": 0.0623,
+    "f1": 0.0765,
+    "coverage_95": 0.9664
+   },
+   "model_nisar_ft": {
+    "n_pixels": 612132,
+    "rmse": 0.7503,
+    "mae": 0.3322,
+    "bias": -0.0723,
+    "rmse_deforming": 3.3206,
+    "rmse_stable": 0.3153,
+    "precision": 0.136,
+    "recall": 0.051,
+    "f1": 0.0742,
+    "coverage_95": 0.9725
+   }
+  },
+  "NISAR 15 dates": {
+   "baseline": {
+    "n_pixels": 613818,
+    "rmse": 3.7785,
+    "mae": 2.9951,
+    "bias": 0.1479,
+    "rmse_deforming": 4.1134,
+    "rmse_stable": 3.757,
+    "precision": 0.0928,
+    "recall": 0.6342,
+    "f1": 0.1619,
+    "coverage_95": 0.9139
+   },
+   "model_s1_zero_shot": {
+    "n_pixels": 613818,
+    "rmse": 0.773,
+    "mae": 0.3111,
+    "bias": 0.0215,
+    "rmse_deforming": 2.9545,
+    "rmse_stable": 0.3147,
+    "precision": 0.2953,
+    "recall": 0.1564,
+    "f1": 0.2045,
+    "coverage_95": 0.9632
+   },
+   "model_nisar_ft": {
+    "n_pixels": 613818,
+    "rmse": 0.773,
+    "mae": 0.3414,
+    "bias": -0.0239,
+    "rmse_deforming": 2.9908,
+    "rmse_stable": 0.293,
+    "precision": 0.3973,
+    "recall": 0.1179,
+    "f1": 0.1818,
+    "coverage_95": 0.9668
+   }
+  }
+ },
+ "runtime_minutes": 18.4
+}
