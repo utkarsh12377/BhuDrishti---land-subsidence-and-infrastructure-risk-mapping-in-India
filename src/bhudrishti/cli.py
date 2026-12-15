@@ -22,6 +22,7 @@ Infrastructure screening (stretches and hexagon neighbourhoods, never single bui
     bhudrishti osm kapashera                          # railways and major roads (OSM, ODbL)
     bhudrishti risk kapashera --mintpy -d ascending -p 27
     bhudrishti risk kapashera --nisar results/kapashera/nisar_D034_F074_velocity.nc
+    bhudrishti web-export                             # refresh web/data for the website and API
 """
 
 from __future__ import annotations
@@ -277,6 +278,13 @@ def _cmd_risk(args) -> int:
     return 0
 
 
+def _cmd_web_export(args) -> int:
+    from bhudrishti.web_export import export_all
+
+    export_all()
+    return 0
+
+
 def _track_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("region")
     p.add_argument("-d", "--direction", required=True, choices=["ascending", "descending"])
@@ -366,6 +374,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--nisar", help="velocity file from nisar-run")
     p.add_argument("--method", choices=["model", "baseline"], default="model")
     p.set_defaults(func=_cmd_risk)
+
+    sub.add_parser("web-export", help="write web/data for the website and API").set_defaults(
+        func=_cmd_web_export
+    )
     return parser
 
 

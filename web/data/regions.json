@@ -1,0 +1,55 @@
+{
+ "generated": "2026-12-18",
+ "regions": [
+  {
+   "key": "kapashera",
+   "name": "Kapashera, Delhi NCR",
+   "state": "Delhi",
+   "role": "benchmark",
+   "centre": [
+    77.0823,
+    28.5273
+   ],
+   "aoi": [
+    76.98,
+    28.44,
+    77.18,
+    28.62
+   ],
+   "status": "pending",
+   "status_note": "No real velocity map yet. Sentinel-1 processing is planned (HyP3 credits await approval) and NISAR subsets need an Earthdata login. The map shows the study area, the railway and road network, and the published benchmark only.",
+   "benchmark": {
+    "citation": "Garg S, Motagh M, Indu J, Karanam V (2022) Sci Rep 12:651",
+    "doi": "10.1038/s41598-021-04193-9",
+    "rate_cm_per_year": -11.0,
+    "rate_is_lower_bound": true,
+    "component": "unknown",
+    "period": [
+     "2014-10-01",
+     "2020-12-31"
+    ]
+   }
+  },
+  {
+   "key": "kurukshetra",
+   "name": "Kurukshetra district, Haryana",
+   "state": "Haryana",
+   "role": "transfer_test",
+   "centre": [
+    76.8483,
+    29.9694
+   ],
+   "aoi": [
+    76.45,
+    29.85,
+    77.05,
+    30.25
+   ],
+   "status": "pending",
+   "status_note": "No real velocity map yet. Sentinel-1 processing is planned (HyP3 credits await approval) and NISAR subsets need an Earthdata login. The map shows the study area, the railway and road network, and the published benchmark only."
+  }
+ ],
+ "attribution": [
+  "(c) OpenStreetMap contributors, ODbL"
+ ]
+}

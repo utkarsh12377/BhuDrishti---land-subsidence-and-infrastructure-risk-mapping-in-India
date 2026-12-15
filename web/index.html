@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BhuDrishti: land subsidence and infrastructure risk in India</title>
+  <meta name="description" content="Open radar (InSAR) screening of sinking ground under railways and roads in Delhi NCR and Haryana.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.22.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>BhuDrishti</h1>
+      <p class="sub">Sinking ground under railways and roads, from free radar data</p>
+    </div>
+    <nav>
+      <a href="#map-section">Map</a>
+      <a href="#simulated">Simulator demo</a>
+      <a href="#about">Method and data</a>
+      <a href="https://github.com/utkarsh12377/BhuDrishti---land-subsidence-and-infrastructure-risk-mapping-in-India">Code</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="map-section" aria-label="Study areas">
+      <div class="region-bar" id="region-bar" role="tablist" aria-label="Choose a study area"></div>
+      <div id="status" class="status" role="status"></div>
+      <div class="map-wrap">
+        <div id="map" aria-label="Map of the selected study area"></div>
+        <aside class="legend" id="legend" aria-label="Map legend"></aside>
+      </div>
+      <div id="ranking" class="ranking"></div>
+    </section>
+
+    <section id="simulated" class="simulated" aria-label="Simulated data demo">
+      <div class="sim-banner">SIMULATED DATA. Everything in this section is made up by the simulator to
+        test the method. It is not a real place and says nothing about any real railway or road.</div>
+      <h2>How the ranking works, on a made-up 10 km square</h2>
+      <p id="sim-label" class="note"></p>
+      <div class="sim-grid">
+        <figure>
+          <svg id="sim-map" viewBox="0 0 500 500" role="img" aria-label="Simulated ground motion with synthetic lines coloured by screening class"></svg>
+          <figcaption>Background: simulated vertical rate (red = sinking). Lines: synthetic railways and
+            roads cut into 500 m stretches, coloured by screening class. Hover a stretch for its numbers.</figcaption>
+        </figure>
+        <div>
+          <h3>Top 10 synthetic stretches</h3>
+          <table id="sim-table" class="table"><thead><tr><th class="num">Rank</th><th>Stretch</th><th>Class</th><th class="num">Worst tenth (cm/yr)</th><th class="num">Gradient (mm/yr per 100 m)</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <h2>Can a model trained on simulations read a short NISAR record?</h2>
+      <p class="note">First run on a laptop CPU (1,500 simulated scenes, 12 epochs). Read the numbers with the
+        explanation below: the low overall error of the U-Net is <strong>not</strong> a success.</p>
+      <div id="experiment"></div>
+      <div class="figs">
+        <figure><img src="data/simulated/rmse_vs_record_length.png" alt="Simulated data: error on sinking pixels versus record length for the baseline and two U-Net variants" loading="lazy"></figure>
+        <figure><img src="data/simulated/example_nisar_scene.png" alt="Simulated data: one test scene showing the true rate, the baseline, the U-Net and its uncertainty" loading="lazy"></figure>
+      </div>
+    </section>
+
+    <section id="about" class="about">
+      <h2>Method and data, in short</h2>
+      <ul>
+        <li><strong>InSAR</strong> compares radar images of the same place taken days apart; the change in the
+          wave's phase shows how far the ground moved towards or away from the satellite (line of sight).</li>
+        <li><strong>Sentinel-1</strong> (C-band, ESA) gives a long record from 2014; interferograms are made by
+          ASF HyP3 and turned into a time series with MintPy, the baseline method.</li>
+        <li><strong>NISAR</strong> (L-band, NASA-ISRO) public products start in 2026, so only a few months
+          exist. The research question is whether a model trained on simulations and Sentinel-1 can read
+          them reliably.</li>
+        <li>Low-coherence pixels (fields, water) are <strong>masked</strong>; risk is reported for
+          <strong>500 m stretches and 300 m hexagons, never single buildings</strong>.</li>
+        <li>The screening score is explained in
+          <a href="https://github.com/utkarsh12377/BhuDrishti---land-subsidence-and-infrastructure-risk-mapping-in-India/blob/main/docs/risk.md">docs/risk.md</a>.</li>
+      </ul>
+      <p class="attrib">Map data © OpenStreetMap contributors (ODbL). Basemap © OpenFreeMap, OpenMapTiles.
+        Benchmark: Garg et al. (2022), <em>Scientific Reports</em> 12:651.
+        Copernicus Sentinel-1 data processed by ASF HyP3. NISAR data courtesy NASA/JPL-Caltech and ISRO via ASF.</p>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
