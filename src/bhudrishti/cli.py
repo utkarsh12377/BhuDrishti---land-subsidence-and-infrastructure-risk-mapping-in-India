@@ -23,6 +23,11 @@ Infrastructure screening (stretches and hexagon neighbourhoods, never single bui
     bhudrishti risk kapashera --mintpy -d ascending -p 27
     bhudrishti risk kapashera --nisar results/kapashera/nisar_D034_F074_velocity.nc
     bhudrishti web-export                             # refresh web/data for the website and API
+
+Context for interpretation (rainfall, total water storage, well levels)::
+
+    bhudrishti context kapashera --start 2014-10-01   # GPM IMERG + GRACE-FO, asks before downloading
+    bhudrishti wells kapashera data/context/cgwb_wells.csv
 """
 
 from __future__ import annotations
@@ -285,6 +290,74 @@ def _cmd_web_export(args) -> int:
     return 0
 
 
+def _cmd_context(args) -> int:
+    import json
+    from datetime import date
+
+    from bhudrishti.config import REPO_ROOT
+    from bhudrishti.context.cmr import search_granules
+    from bhudrishti.context.grace import COLLECTION, trend_cm_per_year, tws_series
+    from bhudrishti.context.rainfall import FINAL_MONTHLY, LATE_DAILY, monthly_rainfall
+    from bhudrishti.data.credentials import check_netrc
+    from bhudrishti.data.remote import HTTPRangeFile, earthdata_session
+
+    region = get_region(args.region)
+    start = date.fromisoformat(args.start)
+    end = date.fromisoformat(args.end) if args.end else date.today()
+    grace = search_granules(*COLLECTION, date(2002, 1, 1), end)
+    n_final = len(search_granules(*FINAL_MONTHLY, start, min(end, date(2025, 9, 30)), region.aoi))
+    n_late = len(search_granules(*LATE_DAILY, max(start, date(2025, 10, 1)), end, region.aoi))
+    grace_mb = sum(g.size_mb or 0 for g in grace[-1:])
+    print(
+        f"GRACE-FO: 1 file, {grace_mb:.0f} MB (whole file). IMERG: {n_final} monthly + {n_late} "
+        "daily files, read for the study area only (a few MB each, measured as it runs)."
+    )
+    status = check_netrc()
+    if not status.ready:
+        print(status.message)
+        return 1
+    if not args.yes and input("Type 'yes' to download: ").strip().lower() != "yes":
+        print("Cancelled.")
+        return 1
+    session = earthdata_session()
+    out = REPO_ROOT / "data" / "context" / region.key
+    out.mkdir(parents=True, exist_ok=True)
+    gfile = out / Path(grace[-1].url).name
+    if not gfile.exists():
+        resp = session.get(grace[-1].url, timeout=600)
+        resp.raise_for_status()
+        gfile.write_bytes(resp.content)
+    series = tws_series(gfile, region.aoi)
+    rain = monthly_rainfall(region.aoi, start, end, lambda url: HTTPRangeFile(url, session))
+    summary = {
+        "region": region.key,
+        "grace_trend_cm_per_yr": round(trend_cm_per_year(series, start, end), 2),
+        "grace_note": "total water storage over ~300 km mascons, not groundwater alone",
+        "rainfall": [{**r, "month": r["month"].isoformat()} for r in rain],
+        "grace": [{"date": d.isoformat(), "lwe_cm": round(v, 2)} for d, v in series],
+    }
+    path = REPO_ROOT / "results" / region.key / "context.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    print(f"GRACE trend {summary['grace_trend_cm_per_yr']} cm/yr; wrote {path}")
+    return 0
+
+
+def _cmd_wells(args) -> int:
+    from bhudrishti.config import REPO_ROOT
+    from bhudrishti.context.wells import load_wells, well_trends
+
+    region = get_region(args.region)
+    trends = well_trends(load_wells(args.csv), bbox=region.aoi)
+    out = REPO_ROOT / "results" / region.key / "well_trends.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    trends.to_csv(out, index=False)
+    print(f"{len(trends)} wells with >= 4 years of pre-monsoon readings; wrote {out}")
+    if len(trends):
+        print(f"Median water-table trend: {trends.water_table_trend_m_per_yr.median():+.2f} m/yr")
+    return 0
+
+
 def _track_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("region")
     p.add_argument("-d", "--direction", required=True, choices=["ascending", "descending"])
@@ -378,6 +451,18 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("web-export", help="write web/data for the website and API").set_defaults(
         func=_cmd_web_export
     )
+
+    p = sub.add_parser("context", help="rainfall (GPM IMERG) and water storage (GRACE-FO)")
+    p.add_argument("region")
+    p.add_argument("--start", default="2014-10-01")
+    p.add_argument("--end")
+    p.add_argument("--yes", action="store_true")
+    p.set_defaults(func=_cmd_context)
+
+    p = sub.add_parser("wells", help="water-table trends from a CGWB / India-WRIS CSV export")
+    p.add_argument("region")
+    p.add_argument("csv")
+    p.set_defaults(func=_cmd_wells)
     return parser
 
 
