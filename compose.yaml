@@ -1,0 +1,9 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      # re-run `bhudrishti web-export` on the host and the container serves the new files
+      - ./web:/app/web:ro
+    restart: unless-stopped

@@ -1,0 +1,14 @@
+.git
+.venv
+data
+mintpy_work
+runs
+checkpoints
+results
+**/__pycache__
+*.netrc
+.netrc
+_netrc
+.cdsapirc
+.env
+secrets
