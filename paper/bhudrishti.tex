@@ -1,0 +1,181 @@
+% BhuDrishti: 4-page paper draft (IEEE conference format).
+% STATUS: draft. Every number from real radar data is marked \pending{} until the pipeline has
+% produced it. Simulated results are labelled as such. Compile on Overleaf or with
+%   latexmk -pdf bhudrishti.tex
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{url}
+\newcommand{\pending}[1]{\textcolor{red!70!black}{[PENDING: #1]}}
+
+\begin{document}
+
+\title{Reading a Few Months of NISAR: Simulation-Trained Subsidence Estimation and Railway
+Exposure Screening in Delhi NCR and Haryana}
+
+\author{\IEEEauthorblockN{Utkarsh Vats}
+\IEEEauthorblockA{Department of Computer Science and Engineering}}
+
+\maketitle
+
+\begin{abstract}
+Groundwater-driven land subsidence threatens railways and roads across north-west India, but
+interferometric synthetic aperture radar (InSAR) usually needs years of acquisitions to separate
+slow ground motion from atmospheric delay. NISAR, the NASA--ISRO L-band mission, began public data
+releases in 2026, so only months of its data exist. We ask whether a model trained on simulated
+interferogram stacks and long Sentinel-1 records can recover reliable subsidence rates from a short
+NISAR record. We build an open pipeline from free data: Sentinel-1 interferograms from ASF HyP3 and
+a MintPy small-baseline baseline; NISAR geocoded unwrapped interferograms read only over the study
+area; a physics-based simulator; a U-Net with heteroscedastic and Monte-Carlo-dropout uncertainty;
+and a transparent exposure score for 500\,m railway and road stretches. In a first CPU-scale
+experiment on simulated data the U-Net collapsed to a near-zero predictor and did not beat the
+classical baseline on deforming pixels; we report the diagnostics and the design of a larger run.
+Real-data results for Kapashera (Delhi NCR; published rate $>$11\,cm/yr) and Kurukshetra (Haryana)
+are \pending{Sentinel-1 and NISAR processing}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+InSAR, land subsidence, NISAR, Sentinel-1, deep learning, uncertainty, infrastructure
+\end{IEEEkeywords}
+
+\section{Introduction}
+Over-extraction of groundwater makes the ground compact and sink. In Delhi NCR, Sentinel-1 InSAR
+showed rates exceeding 11\,cm/yr in Kapashera between 2014 and 2020 \cite{garg2022}. Railways and
+roads are sensitive less to uniform sinking than to \emph{differential} settlement, which bends
+track and cracks pavements.
+
+Conventional InSAR time-series methods such as the small baseline subset (SBAS) approach
+\cite{berardino2002,yunjun2019} need long stacks: over a few months the atmospheric delay on each
+date (millimetres to centimetres) is comparable to the deformation itself. NISAR's L-band signal
+keeps coherence better over vegetation, but its public archive starts in mid-2026. Deep networks
+trained on synthetic data have extracted small deformation signals from InSAR time series
+\cite{rouetleduc2021,anantrasirichai2018}, which motivates our question: \emph{can a model trained on
+simulations and long Sentinel-1 records read a short NISAR record reliably, and does it beat a
+classical baseline given exactly the same input?}
+
+Contributions: (i) an open, tested pipeline using only free data and services; (ii) an
+uncertainty-aware estimator evaluated against a baseline on identical input with region-disjoint
+splits; (iii) an exposure score for stretches and neighbourhoods, never single buildings; and (iv) an
+honest negative first result with diagnostics.
+
+\section{Study areas and data}
+\textbf{Kapashera} (28.53\,N, 77.08\,E) is the benchmark. \textbf{Kurukshetra district} (Haryana)
+is the transfer test: the Central Ground Water Board assessed its groundwater extraction at 228\,\%
+of annual recharge, the highest in the state, and we found no published InSAR study of it.
+
+Live archive searches (18 Dec 2026) found Sentinel-1 bursts on an ascending (27) and a descending
+(136) track with about 150 dates each over Kapashera for 2014--2020. Interferograms are made by ASF
+HyP3 \cite{hyp3} (2,265 pairs planned, within the free monthly allowance). NISAR geocoded unwrapped
+interferograms (GUNW; 80\,m grid, 12-day nearest-neighbour pairs, HDF5, about 2.2\,GB each) exist from
+June 2026. The longest unbroken chains have 14 dates over 180 days (Kapashera, descending) and 16
+dates over 192 days (Kurukshetra, ascending), combining PROVISIONAL and VALIDATED products. We read
+only the study-area chunks with HTTP range requests. Railway and road lines come from OpenStreetMap
+(1,967 ways over Kapashera, 1,004 over Kurukshetra). Rainfall (GPM IMERG), total water storage
+(GRACE/GRACE-FO mascons) and well levels (CGWB) are used only for interpretation.
+
+\section{Methods}
+\subsection{Classical baseline}
+Unwrapped interferograms are converted to line-of-sight (LOS) displacement,
+$d_\mathrm{LOS} = -\lambda\phi/4\pi$ (positive towards the satellite). Pixels whose coherence is
+below 0.4 in more than 30\,\% of pairs, or that fall outside the main unwrapping component, are
+masked. The network is inverted by least squares (SBAS) and each date is referenced to a stable,
+coherent pixel at least 5\,km from the known subsidence centre. On Sentinel-1 the baseline is the
+full MintPy chain \cite{yunjun2019} with tropospheric correction; on short NISAR stacks and in
+simulation it is a height-correlation correction followed by a line fit, computed from exactly the
+input the network sees. Vertical rates assume no horizontal motion,
+$v_\mathrm{up} = v_\mathrm{LOS}/\cos\theta$; ascending and descending tracks are combined where both
+exist.
+
+\subsection{Simulator}
+Each simulated scene ($64\times64$ pixels) contains zero to three Gaussian subsidence bowls with
+log-uniform rates between 0.5 and 15\,cm/yr, optional seasonal and accelerating terms;
+per-date turbulent atmospheric screens with a power-law spectrum ($\beta=8/3$) \cite{hanssen2001}
+and 3--20\,mm RMS; stratified delay proportional to height; orbital ramps; DEM-error terms;
+decorrelation noise from the Cram\'er--Rao bound \cite{rodriguez1992} with a temporal coherence
+model for urban and rural pixels; and occasional unwrapping errors. C-band (Sentinel-1) and L-band
+(NISAR) presets differ in wavelength, coherence and ionospheric noise. All simulated outputs carry a
+\texttt{SIMULATED} flag that the real-data code refuses.
+
+\subsection{Network and uncertainty}
+The input stacks 16 twelve-day slots of SBAS displacement, 16 availability masks, mean coherence and
+relative height (34 channels). A three-level U-Net \cite{ronneberger2015} predicts the LOS rate and
+its log-variance and is trained with a Gaussian negative log-likelihood \cite{kendall2017} after a
+mean-squared-error warm-up \cite{seitzer2022}. Monte-Carlo dropout \cite{gal2016} adds epistemic
+uncertainty. Training, validation and test scenes use disjoint seed blocks; real data are split by
+region, never by pixel.
+
+\subsection{Exposure screening}
+Lines are joined, cut into 500\,m stretches and buffered by 100\,m. For each stretch we compute
+coverage, the 10th-percentile vertical rate (the worst tenth) and the along-line rate gradient
+(mm/yr per 100\,m). The score is $0.6\,\min(1,-v_{10}/5) + 0.4\,\min(1, g/10)$, with classes High
+($\ge0.6$), Medium ($\ge0.3$), Low, and ``insufficient data'' when coverage is below 30\,\%.
+Neighbourhoods are 300\,m hexagons. The weights are screening choices, not engineering limits.
+
+\section{Results}
+\subsection{Simulated experiment, run 1}
+Table~\ref{tab:sim} reports a CPU-scale run (1,500 training scenes, 12 epochs; fine-tuning on 800
+NISAR-like scenes). The U-Net's overall error is low only because it predicts nearly zero and most
+pixels are stable; on deforming pixels its error stays near 3\,cm/yr at every record length and
+its F1 score for detecting them is at most 0.2. Three checks located the cause: (a) with noise
+removed, inputs and labels agree exactly; (b) on noise-free data the network learns (RMSE 0.83 to
+0.49\,cm/yr in 8 epochs); (c) training 30 epochs on realistic data lowers training error while
+validation error stays at the zero-predictor level, i.e.\ the network memorises the fixed training
+set. Run 2 therefore generates new scenes every epoch on a GPU, with the same held-out test seeds.
+
+\begin{table}[t]
+\caption{Simulated data, run 1: LOS rate error (cm/yr) on held-out scenes.}
+\label{tab:sim}
+\centering
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Test set & Method & RMSE & RMSE$_\mathrm{def}$ & F1 \\
+\midrule
+NISAR, 5 dates & Baseline & 18.72 & 18.80 & 0.11 \\
+ & U-Net (fine-tuned) & 0.82 & 3.23 & 0.00 \\
+NISAR, 15 dates & Baseline & 3.78 & 4.11 & 0.16 \\
+ & U-Net (fine-tuned) & 0.77 & 2.99 & 0.18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Simulated experiment, run 2}
+\pending{GPU run with fresh scenes per epoch; table in the same format as Table~\ref{tab:sim}}.
+
+\subsection{Kapashera benchmark (Sentinel-1)}
+\pending{MintPy velocity, peak LOS and vertical rate versus the published $>$11\,cm/yr, reference
+point, masked fraction}. The published component (LOS or vertical) is not yet confirmed from the
+full text of \cite{garg2022}, so both are compared.
+
+\subsection{NISAR short record and transfer to Kurukshetra}
+\pending{U-Net and baseline rates from the 14- and 16-date NISAR chains, compared with the
+concurrent Sentinel-1 record; uncertainty calibration}.
+
+\subsection{Exposure}
+\pending{ranked stretches and hexagons for both regions}.
+
+\section{Discussion and limitations}
+Short records mix seasonal and long-term motion; a few months of monsoon-affected data cannot
+separate them fully, so every short-record rate is compared with the concurrent Sentinel-1 rate.
+The vertical-only assumption fails where horizontal motion is significant. GRACE mascons (about
+300\,km) describe the regional water budget, not a neighbourhood. The exposure score is a screening
+index; it says where to inspect first, not whether a structure is unsafe. If the classical baseline
+outperforms the network on real data, that is the reported result.
+
+\section{Conclusion}
+We release an open pipeline that turns free radar data into transparent, uncertainty-aware exposure
+screening for railways and roads, and a first, negative simulated result that shows why
+simulation-trained estimators can silently collapse to ``no motion''. Real-data results will be
+added when processing completes.
+
+\section*{Data and code availability}
+Code (MIT) and method notes: \url{https://github.com/utkarsh12377/BhuDrishti---land-subsidence-and-infrastructure-risk-mapping-in-India}.
+Contains modified Copernicus Sentinel data processed by ASF; NISAR data courtesy NASA/JPL-Caltech
+and ISRO; map data \copyright\ OpenStreetMap contributors (ODbL).
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
