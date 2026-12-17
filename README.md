@@ -10,7 +10,8 @@ Kaggle/Colab GPU.
 > **Status, 18 Dec 2026.** The full pipeline is built and tested (200+ tests, no network needed).
 > **No real velocity map has been produced yet:** Sentinel-1 processing waits for approval of the
 > HyP3 credit plan, and NISAR downloads need an Earthdata login. The first simulated experiment ran
-> on a laptop, and **the U-Net did not beat the baseline on sinking pixels**; see
+> on a laptop, and **the U-Net collapsed to predicting almost no motion**: its low error is an
+> artefact, and it finds sinking pixels no better than the noisy baseline; see
 > [docs/results.md](docs/results.md). Nothing on the website claims a result for a real place.
 
 ## The question
@@ -159,7 +160,7 @@ Facts about data versions, formats and limits were checked against the official 
 |---|---|---|---|
 | 1 | Kapashera sinking bowl from Sentinel-1 (go/no-go) | 1 Jan 2027 | Code ready; HyP3 pilot (10 credits) awaits approval |
 | 2 | MintPy baseline with atmospheric correction | Jan 2027 | Config writer and comparison done; needs products |
-| 3 | Simulator and U-Net | Feb 2027 | Built; CPU run 1 failed to beat baseline on sinking pixels; GPU run 2 ready |
+| 3 | Simulator and U-Net | Feb 2027 | Built; CPU run 1: U-Net collapsed to near-zero, no better than baseline at finding sinking pixels; GPU run 2 ready |
 | 4 | NISAR, uncertainty, region 2 | Mar 2027 | Search, AOI reads, chaining, inference done; needs login |
 | 5 | Risk ranking, website, paper, demo | Apr 2027 | Built; website shows real layers and "results pending" |
 

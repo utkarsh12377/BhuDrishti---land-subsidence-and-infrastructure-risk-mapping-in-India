@@ -152,5 +152,5 @@ component as `unknown` until it is checked. Our comparison reports both LOS and 
 |---|---|---|
 | Railways, roads | OpenStreetMap via the Overpass API | ODbL, "© OpenStreetMap contributors" |
 | Groundwater levels | CGWB / India-WRIS well data (manual CSV download) | Government of India open data |
-| Groundwater storage anomaly | GRACE-FO mascons (JPL/CSR) via NASA Earthdata | Free, Earthdata Login |
-| Rainfall | GPM IMERG (monthly) via NASA Earthdata / GES DISC | Free, Earthdata Login |
+| Total water storage anomaly | JPL GRACE/GRACE-FO mascons RL06.3 v04 CRI (`TELLUS_GRAC-GRFO_MASCON_CRI_GRID_RL06.3_V4`, PO.DAAC; one 44 MB file, 2002-04 .. 2026-10 on 18 Dec 2026). Measures all water, not groundwater alone; ~300 km mascons | Free, Earthdata Login |
+| Rainfall | GPM IMERG V07: Final monthly `GPM_3IMERGM` (ends Sep 2025 per CMR on 18 Dec 2026), then Late daily `GPM_3IMERGDL` (near-real-time, to 16 Dec 2026) summed into months and labelled | Free, Earthdata Login |

@@ -31,8 +31,9 @@ NISAR record. We build an open pipeline from free data: Sentinel-1 interferogram
 a MintPy small-baseline baseline; NISAR geocoded unwrapped interferograms read only over the study
 area; a physics-based simulator; a U-Net with heteroscedastic and Monte-Carlo-dropout uncertainty;
 and a transparent exposure score for 500\,m railway and road stretches. In a first CPU-scale
-experiment on simulated data the U-Net collapsed to a near-zero predictor and did not beat the
-classical baseline on deforming pixels; we report the diagnostics and the design of a larger run.
+experiment on simulated data the U-Net collapsed to a near-zero predictor: its low error is an
+artefact of predicting no motion, and it detected deforming pixels no better than the classical
+baseline (F1 $\le 0.2$ for both). We report the diagnostics and the design of a larger run.
 Real-data results for Kapashera (Delhi NCR; published rate $>$11\,cm/yr) and Kurukshetra (Haryana)
 are \pending{Sentinel-1 and NISAR processing}.
 \end{abstract}
@@ -118,8 +119,9 @@ Neighbourhoods are 300\,m hexagons. The weights are screening choices, not engin
 \subsection{Simulated experiment, run 1}
 Table~\ref{tab:sim} reports a CPU-scale run (1,500 training scenes, 12 epochs; fine-tuning on 800
 NISAR-like scenes). The U-Net's overall error is low only because it predicts nearly zero and most
-pixels are stable; on deforming pixels its error stays near 3\,cm/yr at every record length and
-its F1 score for detecting them is at most 0.2. Three checks located the cause: (a) with noise
+pixels are stable; on deforming pixels its error stays near 3\,cm/yr at every record length, which
+is the size of the signal itself, and its F1 score for detecting them is at most 0.2. The baseline
+is far noisier (RMSE 3.8--18.7\,cm/yr) but its maps do show the bowls; neither method is adequate. Three checks located the cause: (a) with noise
 removed, inputs and labels agree exactly; (b) on noise-free data the network learns (RMSE 0.83 to
 0.49\,cm/yr in 8 epochs); (c) training 30 epochs on realistic data lowers training error while
 validation error stays at the zero-predictor level, i.e.\ the network memorises the fixed training
